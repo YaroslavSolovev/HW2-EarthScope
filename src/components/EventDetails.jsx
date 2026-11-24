@@ -1,5 +1,5 @@
-import React from "react";
-import { getLatestObservation } from "./Map/WorldMap.jsx";
+import { getLatestObservation } from "../utils/observations.js";
+import { SOURCE_LABELS } from "../utils/sourceLabels.js";
 import EventIcon from "./EventIcon.jsx";
 import styles from "./EventDetails.module.css";
 
@@ -11,7 +11,23 @@ function dateText(value) {
     : date.toLocaleString("en-GB", { timeZone: "UTC" }) + " UTC";
 }
 
-export default function EventDetails({ event, categories, onClose }) {
+function sourceRecordUrl(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function EventDetails({
+  event,
+  categories,
+  onClose,
+  detailsRef,
+  replaying,
+}) {
   if (!event) return null;
 
   const names = event.categoryIds.map((id) =>
@@ -20,12 +36,19 @@ export default function EventDetails({ event, categories, onClose }) {
       : categories.find((item) => item.id === id)?.title || id,
   );
   const latest = getLatestObservation(event);
+  const sourceUrl = sourceRecordUrl(event.sourceUrl);
 
   return (
-    <section className={styles.card} aria-label="Event details">
+    <section
+      className={styles.card}
+      ref={detailsRef}
+      tabIndex={-1}
+      aria-label="Event details"
+    >
       <div className={styles.top}>
-        <span className={styles.source}>{event.source.toUpperCase()}</span>
+        <span className={styles.source}>{SOURCE_LABELS[event.source]}</span>
         <button
+          type="button"
           className={styles.close}
           onClick={onClose}
           aria-label="Close event details"
@@ -34,7 +57,7 @@ export default function EventDetails({ event, categories, onClose }) {
         </button>
       </div>
       <div className={styles.titleRow}>
-        <EventIcon event={event} size={24} active />
+        <EventIcon event={event} size={46} active />
         <h2>{event.title}</h2>
       </div>
       <p className={styles.categories}>
@@ -50,7 +73,11 @@ export default function EventDetails({ event, categories, onClose }) {
           <dd>{dateText(latest?.time)}</dd>
         </div>
         <div>
-          <dt>Status</dt>
+          <dt>
+            {replaying && event.source === "eonet"
+              ? "Status at replay time"
+              : "Status"}
+          </dt>
           <dd>
             {event.status === "unknown"
               ? "Unknown"
@@ -84,10 +111,10 @@ export default function EventDetails({ event, categories, onClose }) {
           time.
         </p>
       )}
-      {event.sourceUrl && (
+      {sourceUrl && (
         <a
           className={styles.link}
-          href={event.sourceUrl}
+          href={sourceUrl}
           target="_blank"
           rel="noreferrer"
         >

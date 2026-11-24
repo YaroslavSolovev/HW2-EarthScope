@@ -32,7 +32,10 @@ export function latestTime(event) {
 export function eventsInPeriod(events, mode, days, range, now = Date.now()) {
   if (mode === "live") {
     const cutoff = now - days * DAY_MS;
-    return events.filter((event) => Date.parse(latestTime(event)) >= cutoff);
+    return events.filter((event) => {
+      const time = Date.parse(latestTime(event));
+      return time >= cutoff && time <= now;
+    });
   }
   if (!range) return [];
   const from = `${range.start}T00:00:00.000Z`;

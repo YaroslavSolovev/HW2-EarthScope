@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import L from "leaflet";
 import {
   CircleMarker,
-  GeoJSON,
-  Marker,
   MapContainer,
+  Marker,
+  Polygon,
+  Popup,
   TileLayer,
   Tooltip,
   useMap,
@@ -13,107 +14,88 @@ import {
 import "leaflet/dist/leaflet.css";
 import styles from "./WorldMap.module.css";
 import {
-  eventIconLabel,
   eventIconMeta,
-  eventIconSvg,
+  eventIconSrc,
+  eventKind,
 } from "../../utils/eventIcons.js";
+import { getLatestObservation } from "../../utils/observations.js";
+import {
+  pointNearLongitude,
+  polygonNearLongitude,
+} from "../../utils/mapCoordinates.js";
 
 const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const CARTO_ATTRIBUTION = `${OSM_ATTRIBUTION} &copy; <a href="https://carto.com/attributions">CARTO</a>`;
-const TOPO_ATTRIBUTION =
-  'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | Map style &copy; <a href="https://opentopomap.org/">OpenTopoMap</a>';
-const OSM_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
-
-const MAP_STYLES = [
-  {
-    id: "openstreetmap",
-    name: "OpenStreetMap",
-    url: OSM_URL,
-    subdomains: "abc",
-    attribution: OSM_ATTRIBUTION,
-  },
-  {
-    id: "carto-light",
-    name: "Light",
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    subdomains: "abcd",
-    attribution: CARTO_ATTRIBUTION,
-  },
-  {
-    id: "opentopo",
+const MAP_STYLES = {
+  terrain: {
     name: "Terrain",
     url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
-    subdomains: "abc",
-    attribution: TOPO_ATTRIBUTION,
+    attribution: `Map data ${OSM_ATTRIBUTION}, SRTM | Map style &copy; <a href="https://opentopomap.org/">OpenTopoMap</a>`,
   },
-];
+  openstreetmap: {
+    name: "OpenStreetMap",
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: OSM_ATTRIBUTION,
+  },
+};
 
-function Basemap({ style }) {
-  const [fallback, setFallback] = useState(false);
-  return fallback ? (
-    <TileLayer url={OSM_URL} attribution={OSM_ATTRIBUTION} />
-  ) : (
-    <TileLayer
-      url={style.url}
-      subdomains={style.subdomains}
-      attribution={style.attribution}
-      eventHandlers={{ tileerror: () => setFallback(true) }}
-    />
-  );
-}
-
-export function getLatestObservation(event) {
-  const observations =
-    event.observations?.filter(
-      (item) =>
-        item?.geometry?.type && Array.isArray(item.geometry.coordinates),
-    ) || [];
-  return observations.reduce(
-    (latest, item) =>
-      !latest || (item.time || "") > (latest.time || "") ? item : latest,
-    null,
-  );
-}
-
-function eventColor(event) {
-  if (event.source === "usgs") return "#fb7185";
-  const palette = [
-    "#fbbf24",
-    "#a78bfa",
-    "#34d399",
-    "#38bdf8",
-    "#fb923c",
-    "#f472b6",
-  ];
-  const id = event.categoryIds?.[0] || event.id;
-  const hash = [...id].reduce((value, char) => value + char.charCodeAt(0), 0);
-  return palette[hash % palette.length];
-}
+const iconCache = new Map();
+const STICKER_SIZE = 44;
 
 function eventMarkerIcon(event, active = false) {
-  const meta = eventIconMeta(event);
-  return L.divIcon({
-    className: `${styles.eventMarker} ${active ? styles.eventMarkerActive : ""}`,
-    html: `<span title="${eventIconLabel(event)}" style="--marker-color:${meta.color};--marker-bg:${active ? meta.activeBackground : meta.background}">${eventIconSvg(event, 24, meta.color)}</span>`,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-  });
+  const key = `${eventKind(event)}:${active}`;
+  if (!iconCache.has(key)) {
+    const meta = eventIconMeta(event);
+    iconCache.set(
+      key,
+      L.divIcon({
+        className: active
+          ? `${styles.eventMarker} ${styles.eventMarkerActive}`
+          : styles.eventMarker,
+        html: `<img src="${eventIconSrc(event)}" title="${meta.label}" alt="" draggable="false" />`,
+        iconSize: [STICKER_SIZE, STICKER_SIZE],
+        iconAnchor: [STICKER_SIZE / 2, STICKER_SIZE / 2],
+        tooltipAnchor: [0, -STICKER_SIZE / 2],
+        popupAnchor: [0, -STICKER_SIZE / 2],
+      }),
+    );
+  }
+  return iconCache.get(key);
 }
 
-function FocusEvent({ event }) {
+function activateOnKey(event, activate) {
+  const key = event.originalEvent;
+  if (key.key !== "Enter" && key.key !== " ") return;
+  key.preventDefault();
+  if (!key.repeat) activate();
+}
+
+function markerHandlers(activate) {
+  return {
+    click: activate,
+    keydown: (event) => activateOnKey(event, activate),
+  };
+}
+
+function FocusEvent({ focus }) {
   const map = useMap();
   useEffect(() => {
-    const geometry = getLatestObservation(event)?.geometry;
+    const geometry = focus?.geometry;
     if (!geometry) return;
-    const bounds = L.geoJSON({
-      type: "Feature",
-      geometry,
-      properties: {},
-    }).getBounds();
-    if (bounds.isValid())
+    const longitude = map.getCenter().lng;
+    if (geometry.type === "Point") {
+      map.flyTo(
+        pointNearLongitude(geometry.coordinates, longitude),
+        Math.max(map.getZoom(), 6),
+        { duration: 0.7 },
+      );
+    } else {
+      const bounds = L.latLngBounds(
+        polygonNearLongitude(geometry.coordinates, longitude).flat(),
+      );
       map.flyToBounds(bounds.pad(0.8), { maxZoom: 6, duration: 0.7 });
-  }, [event, map]);
+    }
+  }, [focus, map]);
   return null;
 }
 
@@ -127,120 +109,228 @@ function ResizeMap() {
   return null;
 }
 
-function ClusteredPoints({ points, onSelectEvent }) {
+function ClusteredPoints({ points, viewport, onSelectEvent }) {
   const map = useMap();
-  const [view, setView] = useState(0);
-  useMapEvents({
-    moveend: () => setView((value) => value + 1),
-    zoomend: () => setView((value) => value + 1),
-  });
-
   const groups = useMemo(() => {
     const cells = new Map();
-    const bounds = map.getBounds().pad(0.2);
-    const zoom = map.getZoom();
-    for (const item of points) {
-      const [lon, lat] = item.observation.geometry.coordinates;
-      const position = L.latLng(lat, lon);
+    const { bounds, longitude, zoom } = viewport;
+    for (const { event, observation } of points) {
+      const position = pointNearLongitude(
+        observation.geometry.coordinates,
+        longitude,
+      );
       if (!bounds.contains(position)) continue;
       const pixel = map.project(position, zoom);
-      const key = `${Math.floor(pixel.x / 70)}:${Math.floor(pixel.y / 70)}`;
+      // At the maximum zoom, the map shows individual events.
+      const key =
+        zoom === map.getMaxZoom()
+          ? event.id
+          : `${Math.floor(pixel.x / 70)}:${Math.floor(pixel.y / 70)}`;
       if (!cells.has(key)) cells.set(key, []);
-      cells.get(key).push(item);
+      cells.get(key).push({ event, position });
     }
-    return [...cells.entries()].map(([key, items]) => {
-      const [x, y] = key.split(":").map(Number);
-      const center = map.unproject(
-        L.point((x + 0.5) * 70, (y + 0.5) * 70),
-        zoom,
-      );
-      return { key, items, center };
-    });
-  }, [points, map, view]);
+    return cells;
+  }, [points, map, viewport]);
 
-  return groups.map(({ key, items, center }) => {
-    const first = items[0];
-    const [lon, lat] = first.observation.geometry.coordinates;
-    const clustered = items.length > 1;
-    const color = clustered ? "#247cba" : eventColor(first.event);
-    const position = clustered ? center : [lat, lon];
-    if (!clustered) {
+  return Array.from(groups, ([key, group]) => {
+    const [{ event, position }] = group;
+    if (group.length === 1) {
       return (
         <Marker
-          key={key}
+          key={event.id}
           position={position}
-          icon={eventMarkerIcon(first.event)}
-          eventHandlers={{ click: () => onSelectEvent?.(first.event) }}
+          title={event.title}
+          icon={eventMarkerIcon(event)}
+          eventHandlers={markerHandlers(() => onSelectEvent(event))}
         >
-          <Tooltip direction="top">{first.event.title}</Tooltip>
+          <Tooltip direction="top">{event.title}</Tooltip>
         </Marker>
       );
     }
+    const center = L.latLngBounds(
+      group.map((item) => item.position),
+    ).getCenter();
+    const size = Math.min(52, 24 + Math.log2(group.length) * 6);
+    const icon = L.divIcon({
+      className: styles.clusterCount,
+      html: String(group.length),
+      iconSize: [size, size],
+    });
     return (
-      <CircleMarker
+      <Marker
         key={key}
-        center={position}
-        radius={clustered ? Math.min(26, 12 + Math.log2(items.length) * 3) : 6}
-        pathOptions={{
-          color: "#fff",
-          weight: 2,
-          fillColor: color,
-          fillOpacity: 0.95,
-        }}
-        eventHandlers={{
-          click: () =>
-            clustered
-              ? map.setView(
-                  position,
-                  Math.min(map.getZoom() + 2, map.getMaxZoom()),
-                )
-              : onSelectEvent?.(first.event),
-        }}
-      >
-        <Tooltip
-          permanent={clustered}
-          direction={clustered ? "center" : "top"}
-          className={clustered ? styles.clusterCount : undefined}
-        >
-          {clustered ? items.length : first.event.title}
-        </Tooltip>
-      </CircleMarker>
+        position={center}
+        icon={icon}
+        title={`${group.length} events, zoom in`}
+        eventHandlers={markerHandlers(() =>
+          map.setView(center, Math.min(map.getZoom() + 2, map.getMaxZoom())),
+        )}
+      />
     );
   });
 }
 
-export default function WorldMap({
-  events = [],
-  selectedEvent = null,
+function EventShape({
+  event,
+  observation,
+  selected,
+  previous,
+  longitude,
   onSelectEvent,
 }) {
-  const [styleId, setStyleId] = useState("openstreetmap");
-  const mapStyle = MAP_STYLES.find((item) => item.id === styleId);
+  const { geometry, time } = observation;
+  const date = new Date(time).toLocaleDateString("en-GB", { timeZone: "UTC" });
+  const popup = (
+    <Popup>
+      {previous ? (
+        `Previous observation · ${date} UTC`
+      ) : (
+        <>
+          <strong>{event.title}</strong>
+          <br />
+          {date} UTC
+        </>
+      )}
+    </Popup>
+  );
+
+  if (geometry.type === "Point") {
+    const position = pointNearLongitude(geometry.coordinates, longitude);
+    if (previous) {
+      return (
+        <CircleMarker
+          center={position}
+          radius={4}
+          pathOptions={{
+            color: "#f1f5f9",
+            fillColor: "#94a3b8",
+            fillOpacity: 0.7,
+          }}
+        >
+          {popup}
+        </CircleMarker>
+      );
+    }
+    return (
+      <Marker
+        position={position}
+        title={event.title}
+        icon={eventMarkerIcon(event, true)}
+        zIndexOffset={1000}
+        eventHandlers={{
+          keydown: (event) =>
+            activateOnKey(event, () => event.target.openPopup()),
+        }}
+      >
+        {popup}
+      </Marker>
+    );
+  }
+
+  const color = eventIconMeta(event).color;
+  const positions = polygonNearLongitude(geometry.coordinates, longitude);
+  const pathOptions = previous
+    ? { color: "#f1f5f9", weight: 1, dashArray: "4 4", fillOpacity: 0.08 }
+    : { color, weight: selected ? 3 : 2, fillOpacity: selected ? 0.4 : 0.2 };
+  return (
+    <Polygon
+      positions={positions}
+      pathOptions={pathOptions}
+      eventHandlers={
+        previous || selected ? undefined : { click: () => onSelectEvent(event) }
+      }
+    >
+      {popup}
+    </Polygon>
+  );
+}
+
+function EventLayers({ events, selectedEvent, onSelectEvent }) {
+  const map = useMap();
+  const readViewport = () => ({
+    bounds: map.getBounds().pad(0.2),
+    longitude: map.getCenter().lng,
+    zoom: map.getZoom(),
+  });
+  const [viewport, setViewport] = useState(readViewport);
+  useMapEvents({ moveend: () => setViewport(readViewport()) });
+  const selectOnMap = useCallback(
+    (event) => onSelectEvent(event, map.getContainer()),
+    [map, onSelectEvent],
+  );
+
   const drawable = useMemo(
     () =>
       events
         .map((event) => ({ event, observation: getLatestObservation(event) }))
-        .filter((item) => item.observation),
+        .filter(({ observation }) => observation),
     [events],
   );
+  const selectedId = selectedEvent?.id;
+  const selectedObservation =
+    selectedEvent && getLatestObservation(selectedEvent);
   const points = useMemo(
     () =>
       drawable.filter(
         ({ event, observation }) =>
-          observation.geometry.type === "Point" &&
-          event.id !== selectedEvent?.id,
+          observation.geometry.type === "Point" && event.id !== selectedId,
       ),
-    [drawable, selectedEvent],
+    [drawable, selectedId],
   );
-  const shapes = useMemo(
-    () =>
-      drawable.filter(
-        ({ event, observation }) =>
-          observation.geometry.type !== "Point" ||
-          event.id === selectedEvent?.id,
-      ),
-    [drawable, selectedEvent],
+
+  return (
+    <>
+      <ClusteredPoints
+        points={points}
+        viewport={viewport}
+        onSelectEvent={selectOnMap}
+      />
+      {selectedEvent?.observations.map((observation, index) =>
+        observation === selectedObservation ? null : (
+          <EventShape
+            key={`${selectedId}:previous:${observation.time}:${index}`}
+            event={selectedEvent}
+            observation={observation}
+            longitude={viewport.longitude}
+            previous
+          />
+        ),
+      )}
+      {drawable.map(({ event, observation }) =>
+        observation.geometry.type === "Polygon" || event.id === selectedId ? (
+          <EventShape
+            key={event.id}
+            event={event}
+            observation={observation}
+            longitude={viewport.longitude}
+            selected={event.id === selectedId}
+            onSelectEvent={selectOnMap}
+          />
+        ) : null,
+      )}
+    </>
   );
+}
+
+export default memo(function WorldMap({
+  events,
+  selectedEvent,
+  focus,
+  onSelectEvent,
+}) {
+  const [styleId, setStyleId] = useState("terrain");
+  const [tileNotice, setTileNotice] = useState("");
+
+  function handleTileError() {
+    if (styleId !== "openstreetmap") {
+      setTileNotice(
+        `${MAP_STYLES[styleId].name} is unavailable. Switched to OpenStreetMap.`,
+      );
+      setStyleId("openstreetmap");
+    } else {
+      setTileNotice("Some OpenStreetMap tiles could not load.");
+    }
+  }
 
   return (
     <div className={styles.map}>
@@ -252,102 +342,40 @@ export default function WorldMap({
         worldCopyJump
         className={styles.leaflet}
       >
-        <Basemap key={styleId} style={mapStyle} />
+        <TileLayer
+          key={styleId}
+          {...MAP_STYLES[styleId]}
+          eventHandlers={{ tileerror: handleTileError }}
+        />
         <ResizeMap />
-        <ClusteredPoints points={points} onSelectEvent={onSelectEvent} />
-        {shapes.map(({ event, observation }) => {
-          const color = eventColor(event);
-          const selected = selectedEvent?.id === event.id;
-          return (
-            <GeoJSON
-              key={`${event.id}:${observation.time || ""}:${selected}`}
-              data={{
-                type: "Feature",
-                properties: {},
-                geometry: observation.geometry,
-              }}
-              style={{
-                color,
-                weight: selected ? 3 : 2,
-                fillColor: color,
-                fillOpacity: selected ? 0.4 : 0.2,
-              }}
-              pointToLayer={(_, latlng) =>
-                selected && observation.geometry.type === "Point"
-                  ? L.marker(latlng, {
-                      icon: eventMarkerIcon(event, true),
-                    })
-                  : L.circleMarker(latlng, {
-                      radius: selected ? 9 : 6,
-                      color: "#ffffff",
-                      weight: 2,
-                      fillColor: color,
-                      fillOpacity: 0.95,
-                    })
-              }
-              onEachFeature={(_, layer) => {
-                const content = document.createElement("div");
-                const title = document.createElement("strong");
-                title.textContent = event.title;
-                content.append(title, document.createElement("br"));
-                content.append(
-                  document.createTextNode(
-                    `${event.source.toUpperCase()} · ${observation.time ? new Date(observation.time).toLocaleDateString("en-GB") : "Date unknown"}`,
-                  ),
-                );
-                layer.bindPopup(content);
-                layer.on("click", () => onSelectEvent?.(event));
-              }}
-            />
-          );
-        })}
-        {selectedEvent?.observations.map((observation, index) => {
-          if (observation === getLatestObservation(selectedEvent)) return null;
-          return (
-            <GeoJSON
-              key={`${selectedEvent.id}:old:${index}`}
-              data={{
-                type: "Feature",
-                properties: {},
-                geometry: observation.geometry,
-              }}
-              style={{
-                color: "#f1f5f9",
-                weight: 1,
-                dashArray: "4 4",
-                fillOpacity: 0.08,
-              }}
-              pointToLayer={(_, latlng) =>
-                L.circleMarker(latlng, {
-                  radius: 4,
-                  color: "#f1f5f9",
-                  fillColor: "#94a3b8",
-                  fillOpacity: 0.7,
-                })
-              }
-              onEachFeature={(_, layer) =>
-                layer.bindPopup(
-                  `Previous observation: ${new Date(observation.time).toLocaleDateString("en-GB")}`,
-                )
-              }
-            />
-          );
-        })}
-        {selectedEvent && <FocusEvent event={selectedEvent} />}
+        <EventLayers
+          events={events}
+          selectedEvent={selectedEvent}
+          onSelectEvent={onSelectEvent}
+        />
+        <FocusEvent focus={focus} />
       </MapContainer>
       <label className={styles.stylePicker}>
-        <span>Map style</span>
+        Map style
         <select
           value={styleId}
-          onChange={(event) => setStyleId(event.target.value)}
+          onChange={(event) => {
+            setTileNotice("");
+            setStyleId(event.target.value);
+          }}
         >
-          {MAP_STYLES.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
+          {Object.entries(MAP_STYLES).map(([id, style]) => (
+            <option key={id} value={id}>
+              {style.name}
             </option>
           ))}
         </select>
       </label>
+      {tileNotice && (
+        <p className={styles.tileNotice} role="status">
+          {tileNotice}
+        </p>
+      )}
     </div>
   );
-}
+});

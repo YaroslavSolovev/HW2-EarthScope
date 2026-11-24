@@ -52,7 +52,7 @@ export async function fetchUsgsHistory({ start, end, signal } = {}) {
       }
       const middle = new Date((from.getTime() + to.getTime()) / 2);
       await loadPart(from, middle);
-      await loadPart(middle, to);
+      await loadPart(new Date(middle.getTime() + 1), to);
     } else {
       result.push(...events);
     }
@@ -67,7 +67,8 @@ export async function fetchUsgsHistory({ start, end, signal } = {}) {
       ),
     );
     if (next <= cursor) break;
-    await loadPart(cursor, next);
+    // The API includes both endpoints. Query through the last millisecond of each interval.
+    await loadPart(cursor, new Date(next.getTime() - 1));
     cursor = next;
   }
   return mergeEvents(result);

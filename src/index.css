@@ -8,74 +8,57 @@
 }
 body {
   margin: 0;
-  min-width: 320px;
 }
 button {
   font: inherit;
 }
 .app {
-  min-height: 100vh;
+  height: 100dvh;
+  min-height: 480px;
   display: grid;
-  grid-template-rows: 76px 1fr;
+  grid-template-rows: 76px minmax(0, 1fr);
 }
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: 0 28px;
   background: #fff;
   border-bottom: 1px solid #dce8f2;
 }
 .brand {
+  margin: 0;
   font-size: 23px;
   font-weight: 750;
   letter-spacing: -0.04em;
   color: #123b61;
 }
 .sub {
-  color: #6d8aa3;
+  color: #506d83;
   font-size: 12px;
-  margin-top: 2px;
-}
-.badge {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 11px;
-  color: #2474aa;
-  background: #ecf7ff;
-  border: 1px solid #cfeaff;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-.badgeDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #2ca7db;
+  margin: 2px 0 0;
 }
 .body {
   display: grid;
+  grid-template-areas: "side map";
   grid-template-columns: 320px minmax(0, 1fr);
   min-height: 0;
 }
 .side {
+  grid-area: side;
   padding: 25px 20px 30px;
   background: #fff;
   border-right: 1px solid #dce8f2;
   overflow-y: auto;
-  max-height: calc(100vh - 76px);
 }
 .side h2 {
-  margin: 0 0 15px;
-  color: #6b879e;
+  color: #506d83;
   font-size: 11px;
   letter-spacing: 0.11em;
+  text-transform: uppercase;
 }
-.sectionHeading {
-  margin-top: 24px !important;
+.sectionHeading,
+.listHeading {
+  margin: 24px 0 15px;
   padding-top: 20px;
   border-top: 1px solid #e3edf5;
 }
@@ -162,7 +145,7 @@ button {
   border: 0;
   background: none;
   padding: 4px 0;
-  color: #137fc1;
+  color: #126ca6;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
@@ -190,11 +173,6 @@ button {
 .categoryItem input {
   accent-color: #137fc1;
 }
-.listHeading {
-  margin-top: 24px !important;
-  padding-top: 24px;
-  border-top: 1px solid #e3edf5;
-}
 .moreButton {
   width: 100%;
   margin-top: 8px;
@@ -208,12 +186,12 @@ button {
   cursor: pointer;
 }
 .status {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 9px;
 }
 .pill {
+  display: block;
   padding: 8px 10px;
   border-radius: 7px;
   background: #f1f8fd;
@@ -223,9 +201,16 @@ button {
   font-weight: 700;
 }
 .muted {
-  color: #7891a6;
+  color: #506d83;
   font-size: 12px;
   line-height: 1.5;
+}
+.sourceTime {
+  margin: 5px 0 0;
+  font-size: 11px;
+}
+.sourceTime time {
+  display: block;
 }
 .error {
   color: #b83542;
@@ -233,7 +218,7 @@ button {
   line-height: 1.45;
 }
 .partial {
-  color: #9a6a12;
+  color: #7a540f;
   font-size: 12px;
   line-height: 1.45;
 }
@@ -242,7 +227,7 @@ button {
   border: 0;
   border-radius: 7px;
   padding: 10px 13px;
-  background: #137fc1;
+  background: #126ca6;
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -254,7 +239,7 @@ button {
 }
 .retry:disabled {
   opacity: 0.6;
-  cursor: wait;
+  cursor: not-allowed;
 }
 .retry:focus-visible,
 .eventButton:focus-visible {
@@ -262,7 +247,10 @@ button {
   outline-offset: 2px;
 }
 .eventButton {
-  display: block;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
   width: 100%;
   margin: 0 0 5px;
   padding: 10px 11px;
@@ -278,57 +266,41 @@ button {
   background: #edf7fe;
   border-color: #cfe8f9;
 }
-.eventButton strong,
-.eventButton span {
-  display: block;
-}
-.eventTitle {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+.eventCopy {
+  overflow-wrap: anywhere;
 }
 .eventIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
-  padding: 4px;
-  border: 1px solid color-mix(in srgb, var(--icon-color) 25%, white);
-  border-radius: 7px;
-  background: var(--icon-bg);
-  color: #147db5;
-  color: var(--icon-color);
-  transition:
-    background 140ms ease,
-    border-color 140ms ease,
-    transform 140ms ease;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 var(--icon-size);
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
-.eventIconActive {
-  border-color: var(--icon-color);
-  background: var(--icon-active-bg);
-  transform: scale(1.08);
-}
-.eventButton .eventIcon {
-  display: inline-flex;
-}
-.eventIcon svg {
+.eventIcon img {
   display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.eventIconActive img {
+  filter: drop-shadow(0 1px 2px #18365355);
 }
 .eventButton strong {
   font-size: 13px;
   line-height: 1.35;
   font-weight: 650;
 }
-.eventButton span {
-  margin-top: 5px;
-  color: #7891a6;
+.eventMeta {
+  display: block;
+  margin: 4px 0 0;
+  color: #506d83;
   font-size: 11px;
 }
 .main {
+  grid-area: map;
   display: grid;
-  grid-template-rows: minmax(400px, 1fr) 90px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   min-width: 0;
 }
 .mapwrap {
@@ -340,7 +312,7 @@ button {
   padding: 12px 25px;
   background: #fff;
   border-top: 1px solid #dce8f2;
-  color: #7d99ae;
+  color: #506d83;
   font-size: 13px;
 }
 .replayPanel {
@@ -364,7 +336,7 @@ button {
 }
 .replayStats {
   margin-left: auto;
-  color: #7891a6;
+  color: #506d83;
   white-space: nowrap;
 }
 .replayControls {
@@ -382,9 +354,9 @@ button {
   cursor: pointer;
 }
 .replayButton {
-  background: #137fc1;
+  background: #126ca6;
   color: #fff;
-  border-color: #137fc1;
+  border-color: #126ca6;
 }
 .replayButton:disabled,
 .replayReset:disabled {
@@ -393,14 +365,14 @@ button {
 }
 .replaySlider {
   flex: 1;
-  min-width: 80px;
+  min-width: 40px;
   accent-color: #137fc1;
 }
 .replayDuration {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #7891a6;
+  color: #506d83;
   font-size: 11px;
   white-space: nowrap;
 }
@@ -415,7 +387,7 @@ button {
 .replayPanel small {
   display: block;
   margin-top: 5px;
-  color: #91a6b5;
+  color: #506d83;
   font-size: 10px;
 }
 .replayButton:focus-visible,
@@ -427,7 +399,9 @@ button {
 }
 @media (max-width: 760px) {
   .app {
-    grid-template-rows: 68px 1fr;
+    height: auto;
+    min-height: 100dvh;
+    grid-template-rows: 68px auto;
   }
   .header {
     padding: 0 16px;
@@ -435,35 +409,28 @@ button {
   .brand {
     font-size: 20px;
   }
-  .badge {
-    font-size: 0;
-    padding: 8px;
-  }
-  .badgeDot {
-    width: 8px;
-    height: 8px;
-  }
   .body {
-    grid-template-columns: 1fr;
+    grid-template-areas: "map" "side";
+    grid-template-columns: minmax(0, 1fr);
   }
   .side {
-    max-height: none;
     padding: 18px 16px;
     border-right: 0;
-    border-bottom: 1px solid #dce8f2;
+    border-top: 1px solid #dce8f2;
   }
   .main {
-    grid-template-rows: minmax(420px, 65vh) 72px;
+    grid-template-rows: auto auto;
   }
   .timeline {
-    padding: 0 16px;
+    padding: 12px 16px;
   }
   .replayTopline {
     gap: 7px;
-    font-size: 10px;
+    flex-wrap: wrap;
   }
   .replayStats {
-    display: none;
+    margin-left: 0;
+    flex-basis: 100%;
   }
   .replayControls {
     gap: 5px;
@@ -490,7 +457,7 @@ button {
   .header {
     padding: 0 20px;
   }
-  .replayStats {
-    display: none;
+  .replayTopline {
+    flex-wrap: wrap;
   }
 }

@@ -1,44 +1,48 @@
-export function normalizeUsgsResponse(d) {
-  return (Array.isArray(d?.features) ? d.features : [])
-    .filter((f) => {
-      if (f?.geometry?.type !== "Point") return false;
-      const [lon, lat] = f.geometry.coordinates || [];
-      return (
-        Number.isFinite(lon) &&
-        Number.isFinite(lat) &&
-        Math.abs(lon) <= 180 &&
-        Math.abs(lat) <= 90
-      );
-    })
-    .map((f) => {
-      const [lon, lat, depth] = f.geometry.coordinates || [];
-      const p = f.properties || {};
-      const time =
-        Number.isFinite(p.time) && !Number.isNaN(new Date(p.time).getTime())
-          ? new Date(p.time).toISOString()
-          : null;
-      return {
-        id: "usgs:" + (f.id || p.code || lon + ":" + lat),
-        source: "usgs",
-        categoryIds: ["earthquake"],
-        title: p.place || "Earthquake",
-        firstObservedAt: time,
-        closedAt: null,
-        observations: [
-          { time, geometry: { type: "Point", coordinates: [lon, lat] } },
-        ],
-        intensity: {
-          value: Number.isFinite(p.mag) ? p.mag : null,
-          unit: null,
-          kind: "earthquake-magnitude",
-          scale: p.magType || null,
-        },
-        metadata: {
-          depthKm: Number.isFinite(depth) ? depth : null,
-          place: p.place || null,
-        },
-        status: "unknown",
-        sourceUrl: p.url || null,
-      };
+export function normalizeUsgsResponse(data) {
+  const features = Array.isArray(data?.features) ? data.features : [];
+  const events = [];
+  for (const feature of features) {
+    const coordinates = feature?.geometry?.coordinates;
+    if (feature?.geometry?.type !== "Point" || !Array.isArray(coordinates))
+      continue;
+    const [lon, lat, depth] = coordinates;
+    if (
+      !Number.isFinite(lon) ||
+      !Number.isFinite(lat) ||
+      Math.abs(lon) > 180 ||
+      Math.abs(lat) > 90
+    )
+      continue;
+
+    const p = feature.properties || {};
+    if (!Number.isFinite(p.time)) continue;
+    const date = new Date(p.time);
+    if (Number.isNaN(date.getTime())) continue;
+    const time = date.toISOString();
+    const place = typeof p.place === "string" ? p.place : null;
+    events.push({
+      id: `usgs:${feature.id || (p.code && `${p.net || ""}:${p.code}`) || `${time}:${lon}:${lat}`}`,
+      source: "usgs",
+      categoryIds: ["earthquake"],
+      title: place || "Earthquake",
+      firstObservedAt: time,
+      closedAt: null,
+      observations: [
+        { time, geometry: { type: "Point", coordinates: [lon, lat] } },
+      ],
+      intensity: {
+        value: Number.isFinite(p.mag) ? p.mag : null,
+        unit: null,
+        kind: "earthquake-magnitude",
+        scale: typeof p.magType === "string" ? p.magType : null,
+      },
+      metadata: {
+        depthKm: Number.isFinite(depth) ? depth : null,
+        place,
+      },
+      status: "unknown",
+      sourceUrl: p.url || null,
     });
+  }
+  return events;
 }

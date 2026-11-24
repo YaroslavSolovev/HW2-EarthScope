@@ -1,10 +1,10 @@
 .card {
   position: absolute;
   right: 16px;
-  bottom: 16px;
+  bottom: 24px;
   z-index: 1000;
   width: min(340px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
+  max-height: calc(100% - 88px);
   overflow: auto;
   padding: 18px;
   background: #fff;
@@ -45,16 +45,13 @@
 }
 .titleRow {
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
-}
-.titleRow .eventIcon {
-  flex: 0 0 auto;
-  margin-top: 9px;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
 }
 .categories {
   font-size: 12px;
-  color: #7891a6;
+  color: #506d83;
   margin: 0 0 14px;
 }
 .fields {
@@ -71,7 +68,7 @@
 }
 .fields dt {
   font-size: 12px;
-  color: #7891a6;
+  color: #506d83;
 }
 .fields dd {
   font-size: 12px;
@@ -81,7 +78,7 @@
 .note {
   font-size: 11px;
   line-height: 1.4;
-  color: #7891a6;
+  color: #506d83;
 }
 .link {
   font-size: 12px;
@@ -90,4 +87,14 @@
 }
 .link:hover {
   text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .card {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin: 12px 16px;
+    box-shadow: none;
+  }
 }

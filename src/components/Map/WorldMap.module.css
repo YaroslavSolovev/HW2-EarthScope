@@ -1,6 +1,5 @@
 .map {
   height: 100%;
-  min-height: 360px;
   position: relative;
 }
 .leaflet {
@@ -9,31 +8,23 @@
   background: #e8f3fa;
 }
 .eventMarker {
-  display: block;
-  width: 34px !important;
-  height: 34px !important;
   border: 0;
   background: transparent;
-  box-shadow: none;
 }
-.eventMarker span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 2px solid #fff;
-  border-radius: 9px;
-  background: var(--marker-bg);
-  color: var(--marker-color);
-  box-shadow: 0 2px 8px #1b527350;
+.eventMarker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 2px #18365366);
 }
-.eventMarkerActive span {
-  border-color: #137fc1;
-  box-shadow:
-    0 0 0 3px #137fc133,
-    0 3px 10px #1b527350;
-  transform: scale(1.1);
+.eventMarkerActive img {
+  filter: drop-shadow(0 2px 4px #16344faa);
+  transform: scale(1.15);
+}
+.eventMarker:focus-visible {
+  outline: 2px solid #126ca6;
+  outline-offset: 2px;
+  border-radius: 11px;
 }
 .stylePicker {
   position: absolute;
@@ -66,16 +57,34 @@
   outline-offset: 2px;
 }
 .clusterCount {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
+  display: grid;
+  place-items: center;
+  background: #247cba;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px #1b527350;
   color: #fff;
   font-weight: 800;
-  font-size: 11px;
-  pointer-events: none;
+  font-size: 12px;
 }
-.clusterCount::before {
-  display: none;
+.tileNotice {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  z-index: 500;
+  margin: 0;
+  max-width: min(280px, calc(100% - 72px));
+  padding: 8px 10px;
+  border: 1px solid #c8dce9;
+  border-radius: 6px;
+  color: #183653;
+  background: #fff;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .map {
+    height: clamp(260px, 50svh, 480px);
+  }
 }
 @media (max-width: 500px) {
   .stylePicker {
@@ -83,5 +92,9 @@
     right: 10px;
     gap: 6px;
     padding: 6px;
+  }
+  .tileNotice {
+    top: 54px;
+    right: 10px;
   }
 }

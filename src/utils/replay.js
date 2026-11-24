@@ -18,6 +18,27 @@ export function replayTime(range, progress) {
   return new Date(start + (end - start) * Math.min(1, Math.max(0, progress)));
 }
 
+// A replay snapshot changes on a new observation or a reported closure.
+export function replayCheckpoints(events) {
+  const times = new Set();
+  for (const event of events) {
+    for (const { time } of event.observations) times.add(Date.parse(time));
+    if (event.closedAt) times.add(Date.parse(event.closedAt));
+  }
+  return [...times].filter(Number.isFinite).sort((a, b) => a - b);
+}
+
+export function latestReplayCheckpoint(times, cursor) {
+  let left = 0;
+  let right = times.length;
+  while (left < right) {
+    const middle = Math.floor((left + right) / 2);
+    if (times[middle] <= cursor) left = middle + 1;
+    else right = middle;
+  }
+  return times[left - 1];
+}
+
 export function eventsAtReplayTime(events, time) {
   if (!time) return [];
   const limit = time.getTime();
@@ -31,6 +52,10 @@ export function eventsAtReplayTime(events, time) {
             ...event,
             observations,
             firstObservedAt: observations[0].time,
+            status:
+              event.source === "eonet" && Date.parse(event.closedAt) > limit
+                ? "open"
+                : event.status,
           },
         ]
       : [];
